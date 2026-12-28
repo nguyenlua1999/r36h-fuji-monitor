@@ -43,7 +43,21 @@ Compatibility based on Fujifilm USB Tether PTP video support:
 1. `Network/USB Setting → USB Power Supply/Comm Setting` → **`POWER SUPPLY OFF / COMM ON`**
 2. `Connection Mode` → **`USB TETHER SHOOTING AUTO`**
 
-## Build & Install on R36H (`dArkOSen`)
+## Quick Install (Prebuilt Release for R36H)
+
+Download the latest release from [GitHub Releases](https://github.com/nguyenlua1999/r36h-fuji-monitor/releases/latest) and run on your R36H over SSH:
+
+```bash
+wget -O /tmp/fuji-monitor.tar.gz https://github.com/nguyenlua1999/r36h-fuji-monitor/releases/download/v1.4.0/fuji-monitor-v1.4.0-r36h-aarch64.tar.gz
+tar -xzf /tmp/fuji-monitor.tar.gz -C /tmp
+bash /tmp/fuji-monitor-v1.4.0-r36h-aarch64/install.sh --restart-es
+```
+
+Or copy the `.zip` / `.tar.gz` onto your microSD card, extract it, and run `bash install.sh --restart-es`. The installer sets up the prebuilt `aarch64` binary (auto-rebuilds from bundled source if needed), udev rule, `Tools` / `Ports` launchers, and the EmulationStation home-screen carousel entry. Pass `--no-home` to skip editing `es_systems.cfg`.
+
+To uninstall: `bash /tmp/fuji-monitor-v1.4.0-r36h-aarch64/uninstall.sh`.
+
+## Build & Install Manually on R36H (`dArkOSen`)
 
 Dependencies already present on standard `dArkOSen` images: `gcc`, `make`, `pkg-config`, `libusb-1.0.so.0`, `libSDL2-2.0.so`, `libSDL2_image-2.0.so.0` (`libusb` and `libSDL2_image` are loaded dynamically at runtime via `dlopen`).
 

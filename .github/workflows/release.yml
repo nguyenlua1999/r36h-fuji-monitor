@@ -1,0 +1,120 @@
+name: Build & Release (R36H aarch64)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-aarch64:
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build & runtime test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc make pkg-config libsdl2-dev libsdl2-image-2.0-0 libusb-1.0-0 zip
+
+      - name: Build fuji-monitor (aarch64)
+        working-directory: r36h-fuji-monitor
+        run: |
+          uname -m
+          make clean && make
+          file fuji-monitor
+          ldd fuji-monitor
+
+      - name: Run --self-test
+        working-directory: r36h-fuji-monitor
+        run: |
+          ./fuji-monitor --self-test
+
+      - name: Assemble ready-to-install release bundle
+        id: pkg
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v ]]; then
+            TAG="dev-${GITHUB_SHA::7}"
+          fi
+          PKG_NAME="fuji-monitor-${TAG}-r36h-aarch64"
+          echo "pkg_name=${PKG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          mkdir -p "dist/${PKG_NAME}/src" "dist/${PKG_NAME}/theme"
+          cp r36h-fuji-monitor/fuji-monitor "dist/${PKG_NAME}/"
+          chmod +x "dist/${PKG_NAME}/fuji-monitor"
+
+          cp r36h-fuji-monitor/main.c \
+             r36h-fuji-monitor/ptp_fuji.c \
+             r36h-fuji-monitor/ptp_fuji.h \
+             r36h-fuji-monitor/font8x8.h \
+             r36h-fuji-monitor/Makefile \
+             "dist/${PKG_NAME}/src/"
+
+          cp packaging/install.sh \
+             packaging/uninstall.sh \
+             "packaging/Fuji Monitor.sh" \
+             packaging/gamelist.xml \
+             packaging/99-fujifilm-ptp.rules \
+             "dist/${PKG_NAME}/"
+          chmod +x "dist/${PKG_NAME}/install.sh" \
+                   "dist/${PKG_NAME}/uninstall.sh" \
+                   "dist/${PKG_NAME}/Fuji Monitor.sh"
+
+          if [ -d packaging/theme ]; then
+            cp -r packaging/theme/* "dist/${PKG_NAME}/theme/"
+          fi
+
+          cp README.md R36H-Camera-Monitor.md "dist/${PKG_NAME}/"
+
+          cd dist
+          tar -czf "${PKG_NAME}.tar.gz" "${PKG_NAME}"
+          zip -r "${PKG_NAME}.zip" "${PKG_NAME}"
+          sha256sum "${PKG_NAME}.tar.gz" "${PKG_NAME}.zip" > SHA256SUMS.txt
+          ls -lh "${PKG_NAME}.tar.gz" "${PKG_NAME}.zip" SHA256SUMS.txt
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pkg.outputs.pkg_name }}
+          path: |
+            dist/${{ steps.pkg.outputs.pkg_name }}.tar.gz
+            dist/${{ steps.pkg.outputs.pkg_name }}.zip
+            dist/SHA256SUMS.txt
+
+      - name: Create GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Fuji Monitor ${{ steps.pkg.outputs.tag }} (R36H aarch64)"
+          generate_release_notes: true
+          body: |
+            Ready-to-install **aarch64** release bundle for **R36H** (`dArkOSen` / `ArkOS`).
+
+            ### Quick Install (1 command over SSH on R36H)
+            ```bash
+            wget -O /tmp/fuji-monitor.tar.gz https://github.com/${{ github.repository }}/releases/download/${{ steps.pkg.outputs.tag }}/${{ steps.pkg.outputs.pkg_name }}.tar.gz
+            tar -xzf /tmp/fuji-monitor.tar.gz -C /tmp
+            bash /tmp/${{ steps.pkg.outputs.pkg_name }}/install.sh --restart-es
+            ```
+
+            ### What's included
+            - Prebuilt native `aarch64` `fuji-monitor` binary (built against `glibc 2.35` on ARM64 Ubuntu 22.04 for broad compatibility with `dArkOSen` and `ArkOS`)
+            - Bundled `src/` fallback (`install.sh` auto-rebuilds if `--self-test` ever fails on a custom OS)
+            - `install.sh` & `uninstall.sh` (installs binary, udev rule `04cb`, Tools/Ports launchers, and EmulationStation home-screen entry + theme art)
+            - `SHA256SUMS.txt` checksums
+
+            ### Camera Setup
+            1. `USB Power Supply/Comm Setting` → `POWER SUPPLY OFF / COMM ON`
+            2. `Connection Mode` → `USB TETHER SHOOTING AUTO`
+            3. Connect via **R36H OTG port → USB-C-to-A OTG adapter → USB-A-to-C data cable**
+          files: |
+            dist/${{ steps.pkg.outputs.pkg_name }}.tar.gz
+            dist/${{ steps.pkg.outputs.pkg_name }}.zip
+            dist/SHA256SUMS.txt

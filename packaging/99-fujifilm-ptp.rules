@@ -1,0 +1,2 @@
+# Allow non-root access to Fujifilm PTP cameras (USB vendor 0x04cb)
+SUBSYSTEM=="usb", ATTR{idVendor}=="04cb", MODE="0666"

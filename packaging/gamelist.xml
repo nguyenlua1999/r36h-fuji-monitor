@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<gameList>
+	<game>
+		<path>./Fuji Monitor.sh</path>
+		<name>Fuji Monitor</name>
+		<desc>Native USB PTP field monitor and camera controller for Fujifilm cameras on R36H. 640x480 Live View (~24 FPS), two-way Aperture/Shutter/ISO/WB control, Kelvin +-100K, Right-Stick 2D WB Shift grid, dual battery readout, REC sync with audio chimes, HUD layout rotation (L1), video flip (R1), and Smart Yield camera CPU relief (START).</desc>
+		<image>./cover.png</image>
+		<developer>r36h-fuji-monitor</developer>
+		<publisher>Fujifilm USB PTP</publisher>
+		<genre>Utility</genre>
+	</game>
+</gameList>
