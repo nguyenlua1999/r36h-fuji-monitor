@@ -1,0 +1,24 @@
+# Third-party pulled APK files (never commit proprietary binaries)
+xcontrol_apk/
+*.apk
+*.dex
+*.so
+
+# Build artifacts & logs
+r36h-fuji-monitor/fuji-monitor
+*.o
+*.out
+*.log
+/tmp/
+
+# Secrets / local helpers
+askpass*
+.env
+*.key
+*.pem
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*~
