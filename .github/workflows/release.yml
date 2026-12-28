@@ -43,7 +43,9 @@ jobs:
             TAG="dev-${GITHUB_SHA::7}"
           fi
           PKG_NAME="fuji-monitor-${TAG}-r36h-aarch64"
+          PORTS_ZIP="fuji-monitor-${TAG}-r36h-ports.zip"
           echo "pkg_name=${PKG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "ports_zip=${PORTS_ZIP}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
           mkdir -p "dist/${PKG_NAME}/src" "dist/${PKG_NAME}/theme"
@@ -73,17 +75,36 @@ jobs:
 
           cp README.md R36H-Camera-Monitor.md "dist/${PKG_NAME}/"
 
-          cd dist
+          # Also build drag-and-drop SD card Ports ZIP (no SSH needed!)
+          mkdir -p "dist/ports_pkg/fujimonitor/src"
+          cp "packaging/ports/Fuji Monitor.sh" "dist/ports_pkg/"
+          chmod +x "dist/ports_pkg/Fuji Monitor.sh"
+          cp r36h-fuji-monitor/fuji-monitor "dist/ports_pkg/fujimonitor/"
+          chmod +x "dist/ports_pkg/fujimonitor/fuji-monitor"
+          cp packaging/99-fujifilm-ptp.rules "dist/ports_pkg/fujimonitor/"
+          cp packaging/ports/README.txt "dist/ports_pkg/fujimonitor/"
+          [ -f packaging/theme/cover.png ] && cp packaging/theme/cover.png "dist/ports_pkg/fujimonitor/"
+          cp r36h-fuji-monitor/main.c \
+             r36h-fuji-monitor/ptp_fuji.c \
+             r36h-fuji-monitor/ptp_fuji.h \
+             r36h-fuji-monitor/font8x8.h \
+             r36h-fuji-monitor/Makefile \
+             "dist/ports_pkg/fujimonitor/src/"
+
+          cd dist/ports_pkg
+          zip -r "../${PORTS_ZIP}" "Fuji Monitor.sh" "fujimonitor"
+          cd ..
           tar -czf "${PKG_NAME}.tar.gz" "${PKG_NAME}"
           zip -r "${PKG_NAME}.zip" "${PKG_NAME}"
-          sha256sum "${PKG_NAME}.tar.gz" "${PKG_NAME}.zip" > SHA256SUMS.txt
-          ls -lh "${PKG_NAME}.tar.gz" "${PKG_NAME}.zip" SHA256SUMS.txt
+          sha256sum "${PORTS_ZIP}" "${PKG_NAME}.tar.gz" "${PKG_NAME}.zip" > SHA256SUMS.txt
+          ls -lh "${PORTS_ZIP}" "${PKG_NAME}.tar.gz" "${PKG_NAME}.zip" SHA256SUMS.txt
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.pkg.outputs.pkg_name }}
           path: |
+            dist/${{ steps.pkg.outputs.ports_zip }}
             dist/${{ steps.pkg.outputs.pkg_name }}.tar.gz
             dist/${{ steps.pkg.outputs.pkg_name }}.zip
             dist/SHA256SUMS.txt
@@ -95,26 +116,29 @@ jobs:
           name: "Fuji Monitor ${{ steps.pkg.outputs.tag }} (R36H aarch64)"
           generate_release_notes: true
           body: |
-            Ready-to-install **aarch64** release bundle for **R36H** (`dArkOSen` / `ArkOS`).
+            Ready-to-use **aarch64** releases for **R36H** (`dArkOSen` / `ArkOS`).
 
-            ### Quick Install (1 command over SSH on R36H)
+            ### Option 1 — Drag & Drop to SD Card `ports/` (Easiest, No SSH!)
+            1. Download **`${{ steps.pkg.outputs.ports_zip }}`**.
+            2. Extract directly into your SD card's **`ports/`** folder (`EASYROMS/ports/` or `ROMS/ports/`):
+               - `ports/Fuji Monitor.sh`
+               - `ports/fujimonitor/`
+            3. Insert the SD card into R36H, open **Ports**, and launch **Fuji Monitor**.
+               *(First launch automatically installs the Fujifilm USB udev rule and handles FAT32/exFAT execute permissions via RAM.)*
+
+            ### Option 2 — Full Installer (Adds Home Screen Carousel Icon)
             ```bash
             wget -O /tmp/fuji-monitor.tar.gz https://github.com/${{ github.repository }}/releases/download/${{ steps.pkg.outputs.tag }}/${{ steps.pkg.outputs.pkg_name }}.tar.gz
             tar -xzf /tmp/fuji-monitor.tar.gz -C /tmp
             bash /tmp/${{ steps.pkg.outputs.pkg_name }}/install.sh --restart-es
             ```
 
-            ### What's included
-            - Prebuilt native `aarch64` `fuji-monitor` binary (built against `glibc 2.35` on ARM64 Ubuntu 22.04 for broad compatibility with `dArkOSen` and `ArkOS`)
-            - Bundled `src/` fallback (`install.sh` auto-rebuilds if `--self-test` ever fails on a custom OS)
-            - `install.sh` & `uninstall.sh` (installs binary, udev rule `04cb`, Tools/Ports launchers, and EmulationStation home-screen entry + theme art)
-            - `SHA256SUMS.txt` checksums
-
             ### Camera Setup
             1. `USB Power Supply/Comm Setting` → `POWER SUPPLY OFF / COMM ON`
             2. `Connection Mode` → `USB TETHER SHOOTING AUTO`
             3. Connect via **R36H OTG port → USB-C-to-A OTG adapter → USB-A-to-C data cable**
           files: |
+            dist/${{ steps.pkg.outputs.ports_zip }}
             dist/${{ steps.pkg.outputs.pkg_name }}.tar.gz
             dist/${{ steps.pkg.outputs.pkg_name }}.zip
             dist/SHA256SUMS.txt
